@@ -1,0 +1,6 @@
+{
+  "name": "No Name Shop",
+  "description": "Mobile-friendly Y2K minimalist custom canvas backpack and grunge apparel storefront for No Name Shop (ហាងគ្មានឈ្មោះ) with ABA/KHQR checkout, slip upload, COD, order tracking, and admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

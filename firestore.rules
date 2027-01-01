@@ -1,0 +1,270 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'vyvy21881@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOrderId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 24 && id.matches('^ORD-[0-9]{4,8}$');
+    }
+
+    function isValidStatus(s) {
+      return s in ['Pending', 'Paid', 'Packed', 'Shipped', 'Delivered'];
+    }
+
+    function isValidPaymentMethod(m) {
+      return m in ['ABA_KHQR', 'COD'];
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'price', 'description', 'imageUrl',
+          'colors', 'sizes', 'inStock', 'featured', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'khmerName', 'category', 'price', 'description', 'imageUrl',
+          'colors', 'sizes', 'tag', 'inStock', 'featured', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        (!('khmerName' in data) || (data.khmerName is string && data.khmerName.size() <= 100)) &&
+        data.category in ['backpack', 'hoodie', 'tee', 'bag', 'accessory'] &&
+        data.price is number && data.price > 0 && data.price <= 5000 &&
+        data.description is string && data.description.size() >= 4 && data.description.size() <= 600 &&
+        data.imageUrl is string && data.imageUrl.size() <= 400 &&
+        data.colors is list && data.colors.size() >= 1 && data.colors.size() <= 8 && data.colors[0] is string &&
+        data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 8 && data.sizes[0] is string &&
+        (!('tag' in data) || (data.tag is string && data.tag.size() <= 32)) &&
+        data.inStock is bool &&
+        data.featured is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderId', 'customerName', 'contact', 'address', 'paymentMethod',
+          'hasPaymentSlip', 'status', 'subtotal', 'deliveryFee', 'total',
+          'itemCount', 'itemSummary', 'items', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'customerName', 'contact', 'address', 'notes', 'paymentMethod',
+          'paymentRef', 'hasPaymentSlip', 'paymentSlipName', 'status', 'statusNote',
+          'subtotal', 'deliveryFee', 'total', 'itemCount', 'itemSummary', 'items',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidOrderId(data.orderId) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+        data.contact is string && data.contact.size() >= 4 && data.contact.size() <= 80 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 280 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 280)) &&
+        isValidPaymentMethod(data.paymentMethod) &&
+        (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 64)) &&
+        data.hasPaymentSlip is bool &&
+        (!('paymentSlipName' in data) || (data.paymentSlipName is string && data.paymentSlipName.size() <= 120)) &&
+        isValidStatus(data.status) &&
+        (!('statusNote' in data) || (data.statusNote is string && data.statusNote.size() <= 160)) &&
+        data.subtotal is number && data.subtotal > 0 && data.subtotal <= 50000 &&
+        data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 500 &&
+        data.total is number && data.total >= data.subtotal && data.total <= data.subtotal + data.deliveryFee + 0.05 && data.total <= 50500 &&
+        data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 100 &&
+        data.itemSummary is string && data.itemSummary.size() >= 2 && data.itemSummary.size() <= 240 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 15 && data.items[0] is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTracking(data) {
+      return data.keys().hasAll([
+          'orderId', 'status', 'paymentMethod', 'hasPaymentSlip',
+          'itemCount', 'itemSummary', 'total', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'status', 'statusNote', 'paymentMethod', 'hasPaymentSlip',
+          'itemCount', 'itemSummary', 'total', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOrderId(data.orderId) &&
+        isValidStatus(data.status) &&
+        (!('statusNote' in data) || (data.statusNote is string && data.statusNote.size() <= 160)) &&
+        isValidPaymentMethod(data.paymentMethod) &&
+        data.hasPaymentSlip is bool &&
+        data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 100 &&
+        data.itemSummary is string && data.itemSummary.size() >= 2 && data.itemSummary.size() <= 240 &&
+        data.total is number && data.total > 0 && data.total <= 50500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderProof(data) {
+      return data.keys().hasAll(['orderId', 'fileName', 'mimeType', 'dataUrl', 'createdAt']) &&
+        data.keys().hasOnly(['orderId', 'fileName', 'mimeType', 'dataUrl', 'createdAt']) &&
+        isValidOrderId(data.orderId) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+        data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.dataUrl is string && data.dataUrl.size() >= 32 && data.dataUrl.size() <= 450000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'shopName', 'abaAccountName', 'abaAccountNumber',
+          'telegramHandle', 'deliveryFee', 'freeDeliveryThreshold', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopName', 'shopKhmerName', 'abaAccountName', 'abaAccountNumber',
+          'telegramHandle', 'phone', 'deliveryFee', 'freeDeliveryThreshold',
+          'announcement', 'updatedAt'
+        ]) &&
+        data.shopName is string && data.shopName.size() >= 2 && data.shopName.size() <= 60 &&
+        (!('shopKhmerName' in data) || (data.shopKhmerName is string && data.shopKhmerName.size() <= 80)) &&
+        data.abaAccountName is string && data.abaAccountName.size() >= 2 && data.abaAccountName.size() <= 80 &&
+        data.abaAccountNumber is string && data.abaAccountNumber.size() >= 4 && data.abaAccountNumber.size() <= 40 &&
+        data.telegramHandle is string && data.telegramHandle.size() >= 2 && data.telegramHandle.size() <= 60 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 100 &&
+        data.freeDeliveryThreshold is number && data.freeDeliveryThreshold >= 0 && data.freeDeliveryThreshold <= 5000 &&
+        (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 120)) &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- Products (Public Catalog, Admin Writes) ----------
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'khmerName', 'category', 'price', 'description', 'imageUrl',
+          'colors', 'sizes', 'tag', 'inStock', 'featured', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // ---------- Orders (PII Isolated: Admin Reads/Updates, Atomic Guest Create) ----------
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidOrderId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidOrderId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orderTracking/$(orderId)) &&
+        getAfter(/databases/$(database)/documents/orderTracking/$(orderId)).data.orderId == orderId &&
+        getAfter(/databases/$(database)/documents/orderTracking/$(orderId)).data.status == incoming().status &&
+        getAfter(/databases/$(database)/documents/orderTracking/$(orderId)).data.total == incoming().total &&
+        (incoming().status == 'Pending' || isAdmin());
+      allow update: if isAdmin() &&
+        isValidOrderId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusNote', 'paymentRef', 'updatedAt']) &&
+        existsAfter(/databases/$(database)/documents/orderTracking/$(orderId)) &&
+        getAfter(/databases/$(database)/documents/orderTracking/$(orderId)).data.status == incoming().status;
+      allow delete: if isAdmin() && isValidOrderId(orderId);
+
+      // Write-once payment slip proof subcollection
+      match /proof/{proofId} {
+        allow get: if isAdmin() && isValidOrderId(orderId) && proofId == 'slip';
+        allow list: if isAdmin() && isValidOrderId(orderId);
+        allow create: if isValidOrderId(orderId) &&
+          proofId == 'slip' &&
+          isValidOrderProof(incoming()) &&
+          incoming().orderId == orderId &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
+          getAfter(/databases/$(database)/documents/orders/$(orderId)).data.hasPaymentSlip == true;
+        allow update: if false;
+        allow delete: if isAdmin() && isValidOrderId(orderId) && proofId == 'slip';
+      }
+    }
+
+    // ---------- Zero-PII Order Tracking (Get by exact Order ID only; no list) ----------
+    match /orderTracking/{orderId} {
+      allow get: if isValidOrderId(orderId);
+      allow list: if false;
+      allow create: if isValidOrderId(orderId) &&
+        isValidOrderTracking(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
+        (incoming().status == 'Pending' || isAdmin());
+      allow update: if isAdmin() &&
+        isValidOrderId(orderId) &&
+        isValidOrderTracking(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidOrderId(orderId);
+    }
+
+    // ---------- Store Settings (Public Get, Admin Writes) ----------
+    match /storeSettings/{settingId} {
+      allow get: if settingId == 'shop';
+      allow list: if false;
+      allow create: if isAdmin() &&
+        settingId == 'shop' &&
+        isValidStoreSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        settingId == 'shop' &&
+        isValidStoreSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'shopName', 'shopKhmerName', 'abaAccountName', 'abaAccountNumber',
+          'telegramHandle', 'phone', 'deliveryFee', 'freeDeliveryThreshold',
+          'announcement', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---------- Admin Registry (Read own status only; console managed) ----------
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

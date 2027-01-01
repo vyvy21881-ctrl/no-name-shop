@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Catalog item for No Name Shop (customized canvas backpacks, Y2K/grunge apparel, bags, accessories).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "khmerName": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["backpack", "hoodie", "tee", "bag", "accessory"] },
+        "price": { "type": "number" },
+        "description": { "type": "string", "minLength": 4, "maxLength": 600 },
+        "imageUrl": { "type": "string", "maxLength": 400 },
+        "colors": { "type": "array", "description": "Available color options (max 8)" },
+        "sizes": { "type": "array", "description": "Available size options (max 8)" },
+        "tag": { "type": "string", "maxLength": 32 },
+        "inStock": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "price", "description", "imageUrl", "colors", "sizes", "inStock", "featured", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Private full customer order containing PII. Readable and mutable only by shop admins.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^ORD-[0-9]{4,8}$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "contact": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 280 },
+        "notes": { "type": "string", "maxLength": 280 },
+        "paymentMethod": { "type": "string", "enum": ["ABA_KHQR", "COD"] },
+        "paymentRef": { "type": "string", "maxLength": 64 },
+        "hasPaymentSlip": { "type": "boolean" },
+        "paymentSlipName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Pending", "Paid", "Packed", "Shipped", "Delivered"] },
+        "statusNote": { "type": "string", "maxLength": 160 },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "total": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "itemSummary": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "items": { "type": "array", "description": "Bounded order line items (1 to 15)" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "customerName", "contact", "address", "paymentMethod", "hasPaymentSlip", "status", "subtotal", "deliveryFee", "total", "itemCount", "itemSummary", "items", "createdAt", "updatedAt"]
+    },
+    "OrderProof": {
+      "title": "OrderProof",
+      "description": "Write-once compressed payment screenshot/slip stored separately from order docs to keep list reads lightweight.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "pattern": "^ORD-[0-9]{4,8}$" },
+        "fileName": { "type": "string", "maxLength": 120 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "dataUrl": { "type": "string", "maxLength": 450000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "fileName", "mimeType", "dataUrl", "createdAt"]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Zero-PII public lookup document keyed by Order ID (get-only, no list queries).",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^ORD-[0-9]{4,8}$" },
+        "status": { "type": "string", "enum": ["Pending", "Paid", "Packed", "Shipped", "Delivered"] },
+        "statusNote": { "type": "string", "maxLength": 160 },
+        "paymentMethod": { "type": "string", "enum": ["ABA_KHQR", "COD"] },
+        "hasPaymentSlip": { "type": "boolean" },
+        "itemCount": { "type": "number" },
+        "itemSummary": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "total": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "status", "paymentMethod", "hasPaymentSlip", "itemCount", "itemSummary", "total", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public storefront payment placeholder & delivery configuration managed by admins.",
+      "type": "object",
+      "properties": {
+        "shopName": { "type": "string", "maxLength": 60 },
+        "shopKhmerName": { "type": "string", "maxLength": 80 },
+        "abaAccountName": { "type": "string", "maxLength": 80 },
+        "abaAccountNumber": { "type": "string", "maxLength": 40 },
+        "telegramHandle": { "type": "string", "maxLength": 60 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "deliveryFee": { "type": "number" },
+        "freeDeliveryThreshold": { "type": "number" },
+        "announcement": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopName", "abaAccountName", "abaAccountNumber", "telegramHandle", "deliveryFee", "freeDeliveryThreshold", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin UID registry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public catalog items; admin-only writes."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Private full customer orders (PII); guest create as Pending atomically with orderTracking; admin-only read/update/delete."
+    },
+    "/orders/{orderId}/proof/{proofId}": {
+      "schema": { "$ref": "#/entities/OrderProof" },
+      "description": "Compressed payment slip proof uploaded at checkout; admin-only read/delete."
+    },
+    "/orderTracking/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Zero-PII order status document allowing get by exact Order ID only; no list queries; admin-only update/delete."
+    },
+    "/storeSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Public storefront ABA/KHQR and delivery configuration; admin-only writes."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Server/console managed admin UID list; read-only for the authenticated user checking own status."
+    }
+  }
+}
