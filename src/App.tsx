@@ -55,8 +55,23 @@ function loadRecentOrderIds(): string[] {
   }
 }
 
+function getInitialViewFromUrl(): AppView {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const adminParam = params.get('admin');
+    const path = window.location.pathname.replace(/\/+$/, '');
+    const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (adminParam === '1' || adminParam === 'true' || params.get('view') === 'admin' || path === '/admin' || hash === 'admin') {
+      return 'admin';
+    }
+  } catch {
+    // Fallback to storefront
+  }
+  return 'shop';
+}
+
 function StoreApp() {
-  const [activeView, setActiveView] = useState<AppView>('shop');
+  const [activeView, setActiveView] = useState<AppView>(getInitialViewFromUrl);
   const [trackInitialId, setTrackInitialId] = useState('');
 
   // Storefront data
@@ -100,6 +115,20 @@ function StoreApp() {
   useEffect(() => {
     void loadStorefront();
   }, [loadStorefront]);
+
+  useEffect(() => {
+    const syncViewFromUrl = () => {
+      if (getInitialViewFromUrl() === 'admin') {
+        setActiveView('admin');
+      }
+    };
+    window.addEventListener('popstate', syncViewFromUrl);
+    window.addEventListener('hashchange', syncViewFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncViewFromUrl);
+      window.removeEventListener('hashchange', syncViewFromUrl);
+    };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -228,6 +257,24 @@ function StoreApp() {
 
   const navigate = (view: AppView) => {
     setActiveView(view);
+    try {
+      const url = new URL(window.location.href);
+      if (view === 'admin') {
+        url.searchParams.set('admin', '1');
+      } else {
+        url.searchParams.delete('admin');
+        url.searchParams.delete('view');
+        if (url.pathname.replace(/\/+$/, '') === '/admin') {
+          url.pathname = '/';
+        }
+        if (url.hash.replace(/^#\/?/, '').toLowerCase() === 'admin') {
+          url.hash = '';
+        }
+      }
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    } catch {
+      // Ignore history API errors in restricted contexts
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -519,9 +566,6 @@ function StoreApp() {
             </button>
             <button type="button" onClick={() => navigate('track')} className="hover:text-[#111111]">
               Track Order
-            </button>
-            <button type="button" onClick={() => navigate('admin')} className="hover:text-[#111111]">
-              Admin
             </button>
           </div>
         </div>

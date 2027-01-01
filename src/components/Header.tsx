@@ -1,4 +1,4 @@
-import { PackageCheck, ShieldCheck, ShoppingBag, Store } from 'lucide-react';
+import { PackageCheck, ShoppingBag, Store } from 'lucide-react';
 import type { AppView } from '../types/shop';
 
 interface HeaderProps {
@@ -13,7 +13,6 @@ export function Header({ activeView, cartCount, onNavigate, onOpenCart }: Header
     { id: 'shop', label: 'Shop' },
     { id: 'checkout', label: 'Checkout' },
     { id: 'track', label: 'Track Order' },
-    { id: 'admin', label: 'Admin' },
   ];
 
   return (
@@ -74,7 +73,7 @@ export function Header({ activeView, cartCount, onNavigate, onOpenCart }: Header
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E1E1DC] pb-safe"
       >
-        <div className="grid grid-cols-4 h-14">
+        <div className="grid grid-cols-3 h-14">
           <button
             type="button"
             onClick={() => onNavigate('shop')}
@@ -114,20 +113,6 @@ export function Header({ activeView, cartCount, onNavigate, onOpenCart }: Header
               strokeWidth={activeView === 'track' ? 2.4 : 1.8}
             />
             <span className="text-[11px] font-medium leading-none">Track</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('admin')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
-              activeView === 'admin' ? 'text-[#2B4BFF]' : 'text-[#5C5C57]'
-            }`}
-          >
-            <ShieldCheck
-              className="w-[18px] h-[18px]"
-              strokeWidth={activeView === 'admin' ? 2.4 : 1.8}
-            />
-            <span className="text-[11px] font-medium leading-none">Admin</span>
           </button>
         </div>
       </nav>
